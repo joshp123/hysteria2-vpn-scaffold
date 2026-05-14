@@ -1,0 +1,8 @@
+aws_region       = "ap-northeast-1"
+route53_zone_id  = "Z123456789EXAMPLE"
+root_domain      = "example.com"
+subdomain        = "vpn"
+acme_email       = "you@example.com"
+instance_type    = "t4g.nano"
+masquerade_url   = "https://www.apple.com/"
+

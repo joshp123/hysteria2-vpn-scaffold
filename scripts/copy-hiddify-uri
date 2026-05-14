@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+uri="$(tofu -chdir="$repo_root/infra" output -raw hysteria2_uri)"
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  printf '%s\n' "$uri"
+  exit 0
+fi
+
+printf '%s' "$uri" | pbcopy
+printf 'Copied Hysteria2 URI to clipboard. In Hiddify, add profile from Clipboard.\n'
+

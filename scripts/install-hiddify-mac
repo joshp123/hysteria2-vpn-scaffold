@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "This helper is macOS-only." >&2
+  exit 1
+fi
+
+if [[ -d /Applications/Hiddify.app ]]; then
+  /usr/bin/defaults read /Applications/Hiddify.app/Contents/Info CFBundleShortVersionString
+  exit 0
+fi
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+api="https://api.github.com/repos/hiddify/hiddify-app/releases/latest"
+url="$(/usr/bin/python3 - "$api" <<'PY'
+import json
+import sys
+import urllib.request
+
+with urllib.request.urlopen(sys.argv[1]) as response:
+    release = json.load(response)
+
+for asset in release["assets"]:
+    if asset["name"] == "Hiddify-MacOS.dmg":
+        print(asset["browser_download_url"])
+        break
+else:
+    raise SystemExit("Hiddify-MacOS.dmg not found in latest release")
+PY
+)"
+
+dmg="$tmp/Hiddify-MacOS.dmg"
+mount="$tmp/mount"
+mkdir -p "$mount"
+
+curl -fL --retry 3 -o "$dmg" "$url"
+hdiutil attach -nobrowse -mountpoint "$mount" "$dmg" >/dev/null
+trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+
+ditto "$mount/Hiddify.app" /Applications/Hiddify.app
+xattr -dr com.apple.quarantine /Applications/Hiddify.app 2>/dev/null || true
+/usr/bin/defaults read /Applications/Hiddify.app/Contents/Info CFBundleShortVersionString
+

@@ -1,0 +1,67 @@
+#cloud-config
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - dnsutils
+
+write_files:
+  - path: /usr/local/sbin/bootstrap-hysteria2
+    permissions: "0755"
+    owner: root:root
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+
+      domain='${domain}'
+      token="$(curl -fsS -X PUT \
+        -H 'X-aws-ec2-metadata-token-ttl-seconds: 21600' \
+        http://169.254.169.254/latest/api/token)"
+      public_ip="$(curl -fsS \
+        -H "X-aws-ec2-metadata-token: $token" \
+        http://169.254.169.254/latest/meta-data/public-ipv4)"
+
+      for _ in $(seq 1 120); do
+        if dig +short A "$domain" @1.1.1.1 | grep -qx "$public_ip"; then
+          break
+        fi
+        sleep 5
+      done
+
+      if ! dig +short A "$domain" @1.1.1.1 | grep -qx "$public_ip"; then
+        echo "Route53 record for $domain did not resolve to $public_ip before ACME timeout" >&2
+        exit 1
+      fi
+
+      bash <(curl -fsSL https://get.hy2.sh/)
+
+      install -d -m 0755 /etc/hysteria
+      umask 077
+      cat >/etc/hysteria/config.yaml <<'EOF'
+      listen: :443
+
+      acme:
+        domains:
+          - ${domain}
+        email: ${acme_email}
+        type: http
+
+      auth:
+        type: password
+        password: ${hysteria_password}
+
+      masquerade:
+        type: proxy
+        proxy:
+          url: ${masquerade_url}
+          rewriteHost: true
+        listenHTTP: :80
+        listenHTTPS: :443
+        forceHTTPS: true
+      EOF
+
+      systemctl enable --now hysteria-server.service
+
+runcmd:
+  - /usr/local/sbin/bootstrap-hysteria2
+
