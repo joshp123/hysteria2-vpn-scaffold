@@ -97,3 +97,6 @@ Destroying removes the EC2 instance, root EBS volume, security group, and DNS
 record. The same client URI keeps working after recreate if the hostname and
 password stay the same.
 
+---
+
+[For AI agents](https://jjpcodes.com/agents/hysteria2-vpn-scaffold/)
